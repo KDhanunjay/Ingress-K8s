@@ -29,6 +29,51 @@ Client -> DNS (custom-domain setup) -> Ingress Controller -> Ingress rule
 The Ingress Controller receives HTTP(S) traffic and selects a Service based on
 the request's host name and/or URL path.
 
+## Real-time request flow
+
+For the included path-based rules, a request to
+`http://<INGRESS-IP>/app1` moves through the system like this:
+
+1. The client sends an HTTP request to the Ingress Controller's external
+   address with the path `/app1`.
+2. The cloud load balancer forwards the connection to the NGINX Ingress
+   Controller. The exact network path depends on the cluster and controller
+   Service configuration.
+3. NGINX matches `/app1` against the Ingress rule and selects `app1-service`.
+   The manifest's `rewrite-target: /` annotation rewrites the upstream request
+   path to `/`.
+4. Kubernetes Service routing sends the request to a ready endpoint for
+   `app1-service`. That Service selects Pods labeled `app: app1`. The cluster
+   network implementation (for example, kube-proxy or an eBPF dataplane)
+   determines the precise packet-forwarding mechanism.
+5. The selected Pod's network namespace delivers the request to the web server
+   process listening on port 80 inside the container. The process handles the
+   request and returns a response along the connection.
+
+The image (`nginx` or `httpd`) is the packaged filesystem and configuration
+used to start the container. The running container is not an extra network
+hop after the Pod; it runs inside the Pod, which provides the network identity
+used by the Service. The same flow applies to `/app2`, whose Service selects
+Pods labeled `app: app2`.
+
+To observe a request and the corresponding workload logs while the cluster is
+running, use separate terminals:
+
+```sh
+kubectl get pods -o wide -w
+kubectl logs -f deployment/app1
+```
+
+In another terminal, send a request through the Ingress:
+
+```sh
+curl -v http://<INGRESS-IP>/app1
+```
+
+The logs show what the application records; they do not necessarily expose
+every proxy or network event. For controller-level details, inspect the
+Ingress Controller logs and events as well.
+
 ## Prerequisites
 
 - A Kubernetes cluster (AKS, EKS, GKE, or another supported cluster).
