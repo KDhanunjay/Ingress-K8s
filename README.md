@@ -138,7 +138,7 @@ Ingress Controller and certificate issuer.
   included demo.
 - TLS termination typically happens at the Ingress Controller.
 
-## Interview Q&A (around 7 years' experience)
+## Interview Q&A
 
 These sample answers emphasize design choices, operational trade-offs, and
 production ownership rather than definitions alone.
